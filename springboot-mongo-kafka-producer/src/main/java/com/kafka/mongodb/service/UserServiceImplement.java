@@ -14,10 +14,9 @@ import org.springframework.messaging.Message;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.util.concurrent.ListenableFuture;
-import org.springframework.util.concurrent.ListenableFutureCallback;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.UUID;
 
 @Service
@@ -57,13 +56,11 @@ public class UserServiceImplement implements UserService {
                 .setHeader("X-Custom-Header", "custom Header")
                 .build();
 
-        ListenableFuture<SendResult<String, User>> future = kafkaTemplate.send(message);
-        future.addCallback(new ListenableFutureCallback<SendResult<String, User>>() {
-            public void onSuccess(SendResult<String, User> result) {
+        CompletableFuture<SendResult<String, User>> future = kafkaTemplate.send(message);
+        future.whenComplete((result, ex) -> {
+            if (ex == null) {
                 System.out.println("Sent message=[" + user.getName() + "] with offset=[" + result.getRecordMetadata().offset() + "]");
-            }
-
-            public void onFailure(Throwable ex) {
+            } else {
                 System.out.println("Unable to send message=[" + user.getName() + "] due to : " + ex.getMessage());
             }
         });
@@ -72,13 +69,11 @@ public class UserServiceImplement implements UserService {
 
     public String sendCallbackMessage(User user) {
         userRepository.save(user);
-        ListenableFuture<SendResult<String, User>> future = kafkaTemplate.send(topicName, user);
-        future.addCallback(new ListenableFutureCallback<SendResult<String, User>>() {
-            public void onSuccess(SendResult<String, User> result) {
+        CompletableFuture<SendResult<String, User>> future = kafkaTemplate.send(topicName, user);
+        future.whenComplete((result, ex) -> {
+            if (ex == null) {
                 System.out.println("Sent message=[" + user.getName() + "] with offset=[" + result.getRecordMetadata().offset() + "]");
-            }
-
-            public void onFailure(Throwable ex) {
+            } else {
                 System.out.println("Unable to send message=[" + user.getName() + "] due to : " + ex.getMessage());
             }
         });
